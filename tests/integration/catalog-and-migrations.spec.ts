@@ -350,6 +350,34 @@ describe("catalog and migrations integrity (pg_catalog / information_schema)", (
     expect(hnsw.indexdef).toContain("vector_cosine_ops");
   });
 
+  it("defines all 3 opportunities performance-parity indexes in pg_indexes", async () => {
+    const res = await client.query<{
+      indexname: string;
+      tablename: string;
+      indexdef: string;
+    }>(
+      `
+      SELECT indexname, tablename, indexdef
+      FROM pg_indexes
+      WHERE schemaname = 'public'
+        AND tablename = 'opportunities'
+        AND indexname = ANY($1::text[])
+    `,
+      [["idx_opp_pub_created_at", "idx_opp_is_remote", "idx_opp_type_id"]],
+    );
+
+    const byName = new Map(res.rows.map((r) => [r.indexname, r]));
+    expect(byName.size).toBe(3);
+
+    expect(byName.get("idx_opp_pub_created_at")!.indexdef).toMatch(
+      /publication_status,\s*created_at DESC/i,
+    );
+    expect(byName.get("idx_opp_is_remote")!.indexdef).toMatch(/\bis_remote\b/);
+    expect(byName.get("idx_opp_type_id")!.indexdef).toMatch(
+      /\bopportunity_type_id\b/,
+    );
+  });
+
   it("exposes v_user_profiles_matching view with ZERO PII columns", async () => {
     const viewRes = await client.query<{ table_name: string }>(`
       SELECT table_name
