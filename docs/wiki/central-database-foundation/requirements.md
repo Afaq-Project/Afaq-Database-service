@@ -2,7 +2,7 @@
 
 - **Branch:** `feature/central-database-foundation`
 - **Status:** Draft
-- **Governing Decision:** [ADR 0003 (Afaq-AI-Service)](../../../Afaq-AI-Service/docs/wiki/قرارات/ADR%200003%20مستودع%20مركزي%20لإدارة%20قاعدة%20البيانات.md) — Central repository as the sole authority for the shared PostgreSQL schema, migrations, reference data, roles, and generated Prisma Client artifacts.
+- **Governing Decision:** [ADR 0003 (Afaq-AI-Service)](https://github.com/Afaq-Project/Afaq-Architecture/blob/main/adr/0001-central-database-repository.md) — Central repository as the sole authority for the shared PostgreSQL schema, migrations, reference data, roles, and generated Prisma Client artifacts.
 
 ---
 

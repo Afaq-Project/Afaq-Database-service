@@ -11,8 +11,8 @@
 ### Parent References
 - [Requirements](./requirements.md)
 - [High-Level Design](./high-level-design.md)
-- [ADR 0001: Central Database Ownership, Conflict Resolution, and Schema Conventions](./adr/0001-central-database-ownership-and-schema-conventions.md)
-- [ADR 0002: Least-Privilege Database Roles and Seed Separation](./adr/0002-least-privilege-roles-and-seed-separation.md)
+- [ADR 0001: Central Database Ownership, Conflict Resolution, and Schema Conventions](https://github.com/Afaq-Project/Afaq-Architecture/blob/main/adr/0002-database-ownership-and-schema-conventions.md)
+- [ADR 0002: Least-Privilege Database Roles and Seed Separation](https://github.com/Afaq-Project/Afaq-Architecture/blob/main/adr/0003-least-privilege-roles-and-seed-separation.md)
 
 ### Scope and Boundaries
 `Afaq-Database-service` is the sole authority for the unified PostgreSQL 15+/16 schema, Prisma migrations, reference-data seeds, database role/view provisioning, backup/restore verification, and CI/CD validation & client publishing for:
@@ -31,7 +31,7 @@
 | Reference Seed Runner & Data | `prisma/seeds/` & `prisma/data/` | Idempotent reference taxonomies, `system_settings`, and pinned geographic/academic snapshots |
 | Role & View DDL Scripts | `sql/roles/` & `sql/views/` | Idempotent roles (`afaq_migrator`, `afaq_backend_app`, `afaq_ai_app`), grants, and `v_user_profiles_matching` |
 | Tooling & Verification Scripts | `scripts/` | Schema convention linter, Python schema projector, backup/restore verifier, TS/Py smoke scripts |
-| Published Client Packages | `packages/ts-client/` & `packages/py-client/` | Wrapper/build outputs for `@afaq/db-client` and `afaq-db-client` `[Assumed - Confirm Registry]` |
+| Published Client Packages | `packages/ts-client/` & `packages/py-client/` | Wrapper/build outputs for `@afaq/db-client` and `afaq-db-client` `(Afaq-Prisma-Clients: dist/ts & dist/py — see ADR 0004)` |
 | Automated Test Suite | `tests/` | Schema lint unit tests, migration/drift, seed idempotency, RBAC security, and consumer contract tests |
 | CI/CD Pipelines | `.github/workflows/pr-validation.yml`, `release-publish.yml` | Automated schema integrity, Prisma compatibility, component tests, and client publishing |
 
@@ -77,7 +77,7 @@ Afaq-Database-service/
 │       ├── smoke-ts-client.ts             # Compiles & runs typed queries against core + Feature 3 models
 │       └── smoke-py-client.py             # Generates/imports prisma-client-py + exercises scraping & asyncpg SQL
 ├── packages/
-│   ├── ts-client/                         # Build config for publishing @afaq/db-client (npm / GitHub Packages)
+│   ├── ts-client/                         # Build config for publishing @afaq/db-client (published to Afaq-Prisma-Clients dist/ts)
 │   └── py-client/                         # Build config (pyproject.toml) for Python schema/client artifact
 ├── tests/
 │   ├── unit/
@@ -90,8 +90,8 @@ Afaq-Database-service/
 │   │   └── consumer-contracts.spec.ts     # Validates Afaq-backend Prisma queries & Feature 3 SKIP LOCKED SQL
 │   └── fixtures/
 │       └── env-guard.ts                   # Fail-closed *_test DB guard for integration test harness
-├── package.json                           # pnpm@11.22.0, prisma@6.19.2, @prisma/client@6.19.2, tsx/vitest
-├── pnpm-lock.yaml
+├── package.json                           # npm, prisma@6.19.2, @prisma/client@6.19.2, tsx/vitest
+├── package-lock.json
 ├── pyproject.toml                         # uv / Python 3.12 + prisma==0.15.0 + asyncpg>=0.31.0 for CI verification
 └── prisma.config.ts                       # Prisma 6 config pointing to prisma/schema.prisma & prisma/migrations
 ```
@@ -194,7 +194,7 @@ The canonical schema unifies **4 domain groups** in PostgreSQL 16 (`pgvector/pgv
 2. **Scraping & Service Auth Tables (from `Afaq-AI-Service/prisma/schema.prisma`, preserving `snake_case` fields):**
    - `sources`, `source_configs`, `scraping_templates`, `scrape_operations`, `raw_listings`, `raw_grant_details`, `api_keys`
    - **Required Delta on Scraping Models:**
-     - Change `Source -> RawGrantDetail` and `ScrapeOperation -> RawGrantDetail` from `ON DELETE CASCADE` to `ON DELETE RESTRICT` ([ADR 0001](./adr/0001-central-database-ownership-and-schema-conventions.md)).
+     - Change `Source -> RawGrantDetail` and `ScrapeOperation -> RawGrantDetail` from `ON DELETE CASCADE` to `ON DELETE RESTRICT` ([ADR 0001](https://github.com/Afaq-Project/Afaq-Architecture/blob/main/adr/0002-database-ownership-and-schema-conventions.md)).
 
 3. **Feature 3 Cleaning & Canonical Opportunities (from `central_db_pr_schema_delta.prisma` & `central_db_migration_draft.sql`):**
    - Enums: `cleaning_processing_status` (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`), `input_classification` (`COMPLETE`, `INCOMPLETE`, `INVALID`), `opportunity_cleaning_status` (`COMPLETE`, `INCOMPLETE`), `cleaning_result_outcome` (`COMPLETE`, `INCOMPLETE`, `FAILURE`), `opportunity_publication_status` (`DRAFT`, `PUBLISHED`, `ARCHIVED`).
@@ -240,15 +240,15 @@ The canonical schema unifies **4 domain groups** in PostgreSQL 16 (`pgvector/pgv
 
 | Command / Artifact | Interface / Signature | Consumer / Purpose |
 | :--- | :--- | :--- |
-| `pnpm db:lint` | `tsx scripts/lint-schema.ts` | Validates Prisma conventions, casing rules, banned legacy tables, delete rules |
-| `pnpm db:version:check` | `bash scripts/verify-prisma-versions.sh` | Verifies `prisma` == `6.19.2` and `prisma-client-py` == `0.15.0` pins |
-| `pnpm db:py:sync` | `tsx scripts/project-python-schema.ts [--check]` | Generates or verifies `prisma/schema.python.prisma` |
-| `pnpm db:migrate:deploy` | `prisma migrate deploy` | Applies ordered migrations via `afaq_migrator` |
-| `pnpm db:seed:ref` | `tsx prisma/seeds/seed-reference.ts` | Runs idempotent reference-data upserts from `prisma/data/` |
-| `pnpm db:verify` | `tsx scripts/verify-seed-integrity.ts` | Verifies zero orphan FKs & mandatory settings |
-| `pnpm db:roles:apply` | `psql "$MIGRATOR_DATABASE_URL" -f sql/roles/...` | Applies least-privilege roles, grants, and view permissions |
-| `@afaq/db-client` | Published TS package (`PrismaClient` + types) | Consumed by `Afaq-backend` (`PrismaService`) `[Assumed - Confirm Registry]` |
-| `afaq-db-client` | Published Python schema / wheel (`prisma-client-py`) | Consumed by `Afaq-AI-Service` (`prisma generate` or wheel install) `[Assumed - Confirm Registry]` |
+| `npm run db:lint` | `tsx scripts/lint-schema.ts` | Validates Prisma conventions, casing rules, banned legacy tables, delete rules |
+| `npm run db:version:check` | `bash scripts/verify-prisma-versions.sh` | Verifies `prisma` == `6.19.2` and `prisma-client-py` == `0.15.0` pins |
+| `npm run db:py:sync` | `tsx scripts/project-python-schema.ts [--check]` | Generates or verifies `prisma/schema.python.prisma` |
+| `npm run db:migrate:deploy` | `prisma migrate deploy` | Applies ordered migrations via `afaq_migrator` |
+| `npm run db:seed:ref` | `tsx prisma/seeds/seed-reference.ts` | Runs idempotent reference-data upserts from `prisma/data/` |
+| `npm run db:verify` | `tsx scripts/verify-seed-integrity.ts` | Verifies zero orphan FKs & mandatory settings |
+| `npm run db:roles:apply` | `psql "$MIGRATOR_DATABASE_URL" -f sql/roles/...` | Applies least-privilege roles, grants, and view permissions |
+| `@afaq/db-client` | Published TS package (`PrismaClient` + types) | Consumed by `Afaq-backend` (`PrismaService`) `(Afaq-Prisma-Clients: dist/ts & dist/py — see ADR 0004)` |
+| `afaq-db-client` | Published Python schema / wheel (`prisma-client-py`) | Consumed by `Afaq-AI-Service` (`prisma generate` or wheel install) `(Afaq-Prisma-Clients: dist/ts & dist/py — see ADR 0004)` |
 
 ### Explicit Database Permission Matrix
 
@@ -264,7 +264,7 @@ The canonical schema unifies **4 domain groups** in PostgreSQL 16 (`pgvector/pgv
 | :--- | :--- | :--- | :--- | :--- |
 | `ERR_PRISMA_VERSION_MISMATCH` | Installed Prisma CLI/client or lockfile drifts from `6.19.2` / `0.15.0` | Exit `1` (CI fail) | No | Abort before schema generation |
 | `ERR_SCHEMA_CONVENTION_VIOLATION` | Legacy model, wrong field casing, or `Cascade` to `RawGrantDetail` detected | Exit `1` (CI fail) | No | Print file/line/model violation and fail PR |
-| `ERR_PY_SCHEMA_DRIFT` | `schema.python.prisma` differs from `project-python-schema.ts` output | Exit `1` (CI fail) | No | Fail PR; instruct running `pnpm db:py:sync` |
+| `ERR_PY_SCHEMA_DRIFT` | `schema.python.prisma` differs from `project-python-schema.ts` output | Exit `1` (CI fail) | No | Fail PR; instruct running `npm run db:py:sync` |
 | `ERR_SCHEMA_MIGRATION_DRIFT` | `prisma migrate diff` detects discrepancy between `migrations/` and `schema.prisma` | Exit `2` (CI fail) | No | Block merge until migration matches schema |
 | `ERR_DB_ENV_UNSAFE` | Dev/test fixture runner targets non-loopback host or DB not ending in `_test` | Exit `1` (Abort) | No | Fail closed prior to any DB connection |
 | `ERR_SEED_ORPHAN_FK` | Post-seed check detects invalid parent FK or missing baseline key | Exit `1` (CI fail) | No | Roll back/fail deployment gate |
@@ -279,8 +279,8 @@ The canonical schema unifies **4 domain groups** in PostgreSQL 16 (`pgvector/pgv
 
 ```mermaid
 flowchart TD
-    PR["Pull Request -> main"] --> J1["Job 1: Static & Prisma Version Gate\n- verify-prisma-versions.sh (6.19.2 / 0.15.0)\n- pnpm prisma format --check & validate\n- pnpm db:lint (casing, Cascade, legacy checks)\n- pnpm db:py:sync --check"]
-    J1 --> J2["Job 2: Dual-Client Compatibility Gate\n- pnpm prisma generate (TS 6.19.2)\n- smoke-ts-client.ts (tsc --noEmit)\n- uv run prisma generate --schema=prisma/schema.python.prisma (0.15.0)\n- smoke-py-client.py (import & type check)"]
+    PR["Pull Request -> main"] --> J1["Job 1: Static & Prisma Version Gate\n- verify-prisma-versions.sh (6.19.2 / 0.15.0)\n- npx prisma format --check & validate\n- npm run db:lint (casing, Cascade, legacy checks)\n- npm run db:py:sync --check"]
+    J1 --> J2["Job 2: Dual-Client Compatibility Gate\n- npx prisma generate (TS 6.19.2)\n- smoke-ts-client.ts (tsc --noEmit)\n- uv run prisma generate --schema=prisma/schema.python.prisma (0.15.0)\n- smoke-py-client.py (import & type check)"]
     J1 --> J3["Job 3: Unit Tests\n- vitest unit (lint-schema, python projector)"]
     J2 --> J4["Job 4: Ephemeral Postgres Integration & Security Gate\nService: pgvector/pgvector:pg16\n1. prisma migrate deploy (afaq_migrator)\n2. prisma migrate diff (zero drift check)\n3. sql/roles/ + sql/views/ apply\n4. seed-reference.ts x2 (idempotency) + verify-seed-integrity.ts\n5. rbac-permissions.spec.ts (role isolation)\n6. consumer-contracts.spec.ts (TS + Python + asyncpg SKIP LOCKED)"]
     J3 --> Gate["PR Merge Gate"]
@@ -294,7 +294,7 @@ flowchart TD
    - Apply all `prisma/migrations/` onto a brand-new `pgvector/pgvector:pg16` database.
    - Execute:
      ```bash
-     pnpm exec prisma migrate diff \
+     npx prisma migrate diff \
        --from-migrations prisma/migrations \
        --to-schema-datamodel prisma/schema.prisma \
        --shadow-database-url "$SHADOW_DATABASE_URL" \

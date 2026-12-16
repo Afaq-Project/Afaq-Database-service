@@ -4,8 +4,8 @@
 - **Status:** Draft
 - **Related Documents:**
   - [Requirements](./requirements.md)
-  - [ADR 0001: Central Database Ownership & Schema Conventions](./adr/0001-central-database-ownership-and-schema-conventions.md)
-  - [ADR 0002: Least-Privilege Roles & Seed Separation](./adr/0002-least-privilege-roles-and-seed-separation.md)
+  - [ADR 0001: Central Database Ownership & Schema Conventions](https://github.com/Afaq-Project/Afaq-Architecture/blob/main/adr/0002-database-ownership-and-schema-conventions.md)
+  - [ADR 0002: Least-Privilege Roles & Seed Separation](https://github.com/Afaq-Project/Afaq-Architecture/blob/main/adr/0003-least-privilege-roles-and-seed-separation.md)
 
 ---
 
