@@ -1,10 +1,18 @@
 name: PR Validation
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
   push:
     branches: [feature/central-database-foundation]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
 
 env:
   PG_HOST: localhost
@@ -12,10 +20,14 @@ env:
   PG_USER: postgres
   PG_PASSWORD: postgres_ci_password
   PG_DB: afaq_test
+  MIGRATOR_PASSWORD: migrator_ci_password
+  BACKEND_PASSWORD: backend_ci_password
+  AI_PASSWORD: ai_ci_password
 
 jobs:
   validate-database:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     services:
       postgres:
@@ -45,7 +57,8 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
         with:
-          version: "latest"
+          version: "0.13.15"
+          enable-cache: true
 
       - name: Install Node dependencies
         run: npm ci
@@ -78,6 +91,9 @@ jobs:
           npx tsx scripts/smoke/smoke-ts-client.ts
 
       - name: Generate Python Prisma client & run smoke check
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy_test
+          DIRECT_URL: postgresql://dummy:dummy@localhost:5432/dummy_test
         run: |
           npm run db:generate:py
           uv run python scripts/smoke/smoke-py-client.py
@@ -85,35 +101,48 @@ jobs:
       - name: Run unit tests
         run: npm run test:unit
 
-      - name: Deploy migrations to PostgreSQL 16
-        env:
-          DATABASE_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
-          DIRECT_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
-        run: npm run db:migrate:deploy
-
-      - name: Apply least-privilege SQL roles & grants
+      - name: Create roles & configure migrator ownership
         env:
           DATABASE_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/roles/01_create_roles.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/roles/02_grants_and_revokes.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -v migrator_pw="$MIGRATOR_PASSWORD" \
+            -v backend_pw="$BACKEND_PASSWORD" \
+            -v ai_pw="$AI_PASSWORD" \
+            <<'SQL'
+          ALTER ROLE afaq_migrator WITH SUPERUSER PASSWORD :'migrator_pw';
+          ALTER ROLE afaq_backend_app WITH PASSWORD :'backend_pw';
+          ALTER ROLE afaq_ai_app WITH PASSWORD :'ai_pw';
+          ALTER DATABASE afaq_test OWNER TO afaq_migrator;
+          ALTER SCHEMA public OWNER TO afaq_migrator;
+          SQL
 
-      - name: Run reference seed twice (idempotency check)
+      - name: Deploy migrations as afaq_migrator
+        env:
+          DATABASE_URL: postgresql://afaq_migrator:${{ env.MIGRATOR_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          DIRECT_URL: postgresql://afaq_migrator:${{ env.MIGRATOR_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+        run: npm run db:migrate:deploy
+
+      - name: Apply least-privilege grants & revokes
         env:
           DATABASE_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
-          DIRECT_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/roles/02_grants_and_revokes.sql
+
+      - name: Run reference seed twice & verify integrity
+        env:
+          DATABASE_URL: postgresql://afaq_migrator:${{ env.MIGRATOR_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          DIRECT_URL: postgresql://afaq_migrator:${{ env.MIGRATOR_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
         run: |
           npm run db:seed:ref
           npm run db:seed:ref
-
-      - name: Verify seed integrity
-        env:
-          DATABASE_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
-          DIRECT_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
-        run: npm run db:verify
+          npm run db:verify
 
       - name: Run integration tests
         env:
-          DATABASE_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
-          DIRECT_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          DATABASE_URL: postgresql://afaq_migrator:${{ env.MIGRATOR_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          DIRECT_URL: postgresql://afaq_migrator:${{ env.MIGRATOR_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          MIGRATOR_DATABASE_URL: postgresql://afaq_migrator:${{ env.MIGRATOR_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          BACKEND_DATABASE_URL: postgresql://afaq_backend_app:${{ env.BACKEND_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          AI_DATABASE_URL: postgresql://afaq_ai_app:${{ env.AI_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
         run: npm run test:integration
