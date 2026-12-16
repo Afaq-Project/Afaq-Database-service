@@ -1,0 +1,30 @@
+[
+  {
+    "id": "33333333-3333-4333-8333-000000000001",
+    "nameEn": "Computer Science & Engineering",
+    "nameAr": "علوم الحاسوب والهندسة",
+    "isActive": true,
+    "sortOrder": 1
+  },
+  {
+    "id": "33333333-3333-4333-8333-000000000002",
+    "nameEn": "Business & Economics",
+    "nameAr": "إدارة الأعمال والاقتصاد",
+    "isActive": true,
+    "sortOrder": 2
+  },
+  {
+    "id": "33333333-3333-4333-8333-000000000003",
+    "nameEn": "Natural & Life Sciences",
+    "nameAr": "العلوم الطبيعية والحياتية",
+    "isActive": true,
+    "sortOrder": 3
+  },
+  {
+    "id": "33333333-3333-4333-8333-000000000004",
+    "nameEn": "Social Sciences & Humanities",
+    "nameAr": "العلوم الاجتماعية والإنسانية",
+    "isActive": true,
+    "sortOrder": 4
+  }
+]

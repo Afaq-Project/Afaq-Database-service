@@ -1,0 +1,44 @@
+[
+  {
+    "code": "scholarship",
+    "nameEn": "Scholarship",
+    "nameAr": "منحة دراسية",
+    "isActive": true
+  },
+  {
+    "code": "fellowship",
+    "nameEn": "Fellowship",
+    "nameAr": "زمالة",
+    "isActive": true
+  },
+  {
+    "code": "grant",
+    "nameEn": "Grant",
+    "nameAr": "منحة بحثية",
+    "isActive": true
+  },
+  {
+    "code": "internship",
+    "nameEn": "Internship",
+    "nameAr": "تدريب عملي",
+    "isActive": true
+  },
+  {
+    "code": "conference",
+    "nameEn": "Conference",
+    "nameAr": "مؤتمر",
+    "isActive": true
+  },
+  {
+    "code": "competition",
+    "nameEn": "Competition",
+    "nameAr": "مسابقة",
+    "isActive": true
+  },
+  {
+    "code": "exchange",
+    "nameEn": "Exchange Program",
+    "nameAr": "برنامج تبادل طلابي",
+    "isActive": true
+  }
+]
