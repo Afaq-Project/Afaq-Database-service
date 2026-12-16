@@ -80,6 +80,24 @@ describe("least-privilege RBAC enforcement (ADR 0003)", () => {
     }
   });
 
+  it("enforces explicit non-negative connection limits for all 3 roles (SEC-LOW-7)", async () => {
+    const res = await migratorClient.query<{ rolname: string; rolconnlimit: number }>(
+      `
+      SELECT rolname, rolconnlimit
+      FROM pg_roles
+      WHERE rolname = ANY($1::text[])
+      ORDER BY rolname
+    `,
+      [["afaq_ai_app", "afaq_backend_app", "afaq_migrator"]],
+    );
+
+    expect(res.rows).toEqual([
+      { rolname: "afaq_ai_app", rolconnlimit: 20 },
+      { rolname: "afaq_backend_app", rolconnlimit: 40 },
+      { rolname: "afaq_migrator", rolconnlimit: 10 },
+    ]);
+  });
+
   describe("afaq_backend_app", () => {
     it("allows SELECT on opportunities, match_scores, and countries", async () => {
       await expect(

@@ -1110,6 +1110,9 @@ model Opportunity {
   @@index([publicationStatus, deadline], map: "idx_opp_pub_deadline")
   @@index([opportunityGroupId], map: "idx_opp_group_id")
   @@index([contentHash], map: "idx_opp_content_hash")
+  @@index([publicationStatus, createdAt(sort: Desc)], map: "idx_opp_pub_created_at")
+  @@index([isRemote], map: "idx_opp_is_remote")
+  @@index([opportunityTypeId], map: "idx_opp_type_id")
   @@map("opportunities")
 }
 
@@ -1153,6 +1156,7 @@ model OpportunityCountry {
   country     Countries   @relation(fields: [countryId], references: [id], onDelete: Restrict)
 
   @@id([opportunityId, countryId])
+  @@index([countryId], map: "idx_opp_countries_country_id")
   @@map("opportunity_countries")
 }
 
@@ -1164,6 +1168,7 @@ model OpportunityCity {
   city        Cities      @relation(fields: [cityId], references: [id], onDelete: Restrict)
 
   @@id([opportunityId, cityId])
+  @@index([cityId], map: "idx_opp_cities_city_id")
   @@map("opportunity_cities")
 }
 
@@ -1175,6 +1180,7 @@ model OpportunityEducationLevel {
   educationLevel EducationLevel @relation(fields: [educationLevelId], references: [id], onDelete: Restrict)
 
   @@id([opportunityId, educationLevelId])
+  @@index([educationLevelId], map: "idx_opp_edu_levels_level_id")
   @@map("opportunity_education_levels")
 }
 
@@ -1186,6 +1192,7 @@ model OpportunityMajor {
   major       Majors      @relation(fields: [majorId], references: [id], onDelete: Restrict)
 
   @@id([opportunityId, majorId])
+  @@index([majorId], map: "idx_opp_majors_major_id")
   @@map("opportunity_majors")
 }
 
@@ -1197,6 +1204,7 @@ model OpportunitySpecialStatus {
   specialStatus SpecialStatuses @relation(fields: [specialStatusId], references: [id], onDelete: Restrict)
 
   @@id([opportunityId, specialStatusId])
+  @@index([specialStatusId], map: "idx_opp_special_statuses_status_id")
   @@map("opportunity_special_statuses")
 }
 

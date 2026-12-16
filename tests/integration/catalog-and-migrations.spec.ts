@@ -378,6 +378,39 @@ describe("catalog and migrations integrity (pg_catalog / information_schema)", (
     );
   });
 
+  it("defines all 5 opportunity_* junction reverse indexes in pg_indexes", async () => {
+    const expected = [
+      { indexname: "idx_opp_countries_country_id", tablename: "opportunity_countries", col: "country_id" },
+      { indexname: "idx_opp_cities_city_id", tablename: "opportunity_cities", col: "city_id" },
+      { indexname: "idx_opp_edu_levels_level_id", tablename: "opportunity_education_levels", col: "education_level_id" },
+      { indexname: "idx_opp_majors_major_id", tablename: "opportunity_majors", col: "major_id" },
+      { indexname: "idx_opp_special_statuses_status_id", tablename: "opportunity_special_statuses", col: "special_status_id" },
+    ];
+
+    const res = await client.query<{
+      indexname: string;
+      tablename: string;
+      indexdef: string;
+    }>(
+      `
+      SELECT indexname, tablename, indexdef
+      FROM pg_indexes
+      WHERE schemaname = 'public'
+        AND indexname = ANY($1::text[])
+    `,
+      [expected.map((e) => e.indexname)],
+    );
+
+    const byName = new Map(res.rows.map((r) => [r.indexname, r]));
+    expect(byName.size).toBe(5);
+
+    for (const item of expected) {
+      const row = byName.get(item.indexname)!;
+      expect(row.tablename).toBe(item.tablename);
+      expect(row.indexdef).toContain(`(${item.col})`);
+    }
+  });
+
   it("exposes v_user_profiles_matching view with ZERO PII columns", async () => {
     const viewRes = await client.query<{ table_name: string }>(`
       SELECT table_name
