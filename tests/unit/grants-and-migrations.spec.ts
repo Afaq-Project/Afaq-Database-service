@@ -29,12 +29,16 @@ describe("role grants and opportunities performance-parity migration", () => {
     expect(aiSection).not.toMatch(/\bnotification_types\b/);
   });
 
-  it("defines all 3 opportunities performance-parity indexes in migration 20261216000004", () => {
+  it("defines all 3 opportunities performance-parity indexes in migration 20261216000004 and schema.prisma", () => {
     const migrationSql = readFileSync(
       resolve(
         REPO_ROOT,
         "prisma/migrations/20261216000004_opportunities_perf_indexes/migration.sql",
       ),
+      "utf8",
+    );
+    const schemaPrisma = readFileSync(
+      resolve(REPO_ROOT, "prisma/schema.prisma"),
       "utf8",
     );
 
@@ -47,5 +51,86 @@ describe("role grants and opportunities performance-parity migration", () => {
     expect(migrationSql).toContain(
       "CREATE INDEX IF NOT EXISTS idx_opp_type_id ON opportunities (opportunity_type_id);",
     );
+
+    expect(schemaPrisma).toContain(
+      '@@index([publicationStatus, createdAt(sort: Desc)], map: "idx_opp_pub_created_at")',
+    );
+    expect(schemaPrisma).toContain(
+      '@@index([isRemote], map: "idx_opp_is_remote")',
+    );
+    expect(schemaPrisma).toContain(
+      '@@index([opportunityTypeId], map: "idx_opp_type_id")',
+    );
+  });
+
+  it("defines reverse indexes on all 5 opportunity_* junction tables in migration 20261216000005 and schema.prisma", () => {
+    const migrationSql = readFileSync(
+      resolve(
+        REPO_ROOT,
+        "prisma/migrations/20261216000005_junction_reverse_indexes/migration.sql",
+      ),
+      "utf8",
+    );
+    const schemaPrisma = readFileSync(
+      resolve(REPO_ROOT, "prisma/schema.prisma"),
+      "utf8",
+    );
+
+    const expected = [
+      {
+        sql: "CREATE INDEX IF NOT EXISTS idx_opp_countries_country_id ON opportunity_countries (country_id);",
+        prisma: '@@index([countryId], map: "idx_opp_countries_country_id")',
+      },
+      {
+        sql: "CREATE INDEX IF NOT EXISTS idx_opp_cities_city_id ON opportunity_cities (city_id);",
+        prisma: '@@index([cityId], map: "idx_opp_cities_city_id")',
+      },
+      {
+        sql: "CREATE INDEX IF NOT EXISTS idx_opp_edu_levels_level_id ON opportunity_education_levels (education_level_id);",
+        prisma: '@@index([educationLevelId], map: "idx_opp_edu_levels_level_id")',
+      },
+      {
+        sql: "CREATE INDEX IF NOT EXISTS idx_opp_majors_major_id ON opportunity_majors (major_id);",
+        prisma: '@@index([majorId], map: "idx_opp_majors_major_id")',
+      },
+      {
+        sql: "CREATE INDEX IF NOT EXISTS idx_opp_special_statuses_status_id ON opportunity_special_statuses (special_status_id);",
+        prisma:
+          '@@index([specialStatusId], map: "idx_opp_special_statuses_status_id")',
+      },
+    ];
+
+    for (const item of expected) {
+      expect(migrationSql).toContain(item.sql);
+      expect(schemaPrisma).toContain(item.prisma);
+    }
+  });
+
+  it("enforces explicit idempotent PostgreSQL role connection limits in 01_create_roles.sql", () => {
+    const rolesSql = readFileSync(
+      resolve(REPO_ROOT, "sql/roles/01_create_roles.sql"),
+      "utf8",
+    );
+
+    expect(rolesSql).toMatch(/ALTER ROLE afaq_migrator\s+CONNECTION LIMIT 10;/);
+    expect(rolesSql).toMatch(
+      /ALTER ROLE afaq_backend_app\s+CONNECTION LIMIT 40;/,
+    );
+    expect(rolesSql).toMatch(/ALTER ROLE afaq_ai_app\s+CONNECTION LIMIT 20;/);
+  });
+
+  it("hardens scripts/backup-and-verify.sh with umask 077 and PGPASSFILE (no URLs in CLI argv)", () => {
+    const script = readFileSync(
+      resolve(REPO_ROOT, "scripts/backup-and-verify.sh"),
+      "utf8",
+    );
+
+    expect(script).toMatch(/^umask 077$/m);
+    expect(script).toContain("export PGPASSFILE=");
+    expect(script).toContain("chmod 0600");
+    expect(script).not.toMatch(/pg_dump[^\n]*SOURCE_URL/);
+    expect(script).not.toMatch(/psql[^\n]*(SOURCE_URL|ADMIN_URL|SCRATCH_URL)/);
+    expect(script).not.toMatch(/pg_restore[^\n]*SCRATCH_URL/);
+    expect(script).not.toMatch(/node -e[\s\S]*SOURCE_URL/);
   });
 });

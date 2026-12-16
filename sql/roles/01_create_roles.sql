@@ -24,3 +24,9 @@ BEGIN
     END IF;
 END
 $$;
+
+-- Enforce explicit per-role connection limits (SEC-LOW-7) to prevent a
+-- misbehaving service or connection leak from exhausting cluster connections.
+ALTER ROLE afaq_migrator    CONNECTION LIMIT 10;
+ALTER ROLE afaq_backend_app CONNECTION LIMIT 40;
+ALTER ROLE afaq_ai_app      CONNECTION LIMIT 20;
