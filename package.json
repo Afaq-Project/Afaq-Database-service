@@ -1,0 +1,31 @@
+{
+  "name": "@afaq/database-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Central PostgreSQL database authority, Prisma schema, migrations, seeds, and client projections for Afaq/Levora.",
+  "type": "module",
+  "scripts": {
+    "db:lint": "tsx scripts/lint-schema.ts",
+    "db:version:check": "bash scripts/verify-prisma-versions.sh",
+    "db:py:sync": "tsx scripts/project-python-schema.ts",
+    "db:py:check": "tsx scripts/project-python-schema.ts --check",
+    "db:generate:ts": "npx prisma generate --schema=prisma/schema.prisma",
+    "db:generate:py": "uv run prisma generate --schema=prisma/schema.python.prisma",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.2",
+    "dotenv": "^16.4.7",
+    "pg": "^8.13.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/pg": "^8.11.10",
+    "prisma": "6.19.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
