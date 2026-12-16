@@ -1,0 +1,74 @@
+[
+  {
+    "id": "44444444-4444-4444-8444-000000000001",
+    "nameEn": "Computer Science",
+    "nameAr": "علوم الحاسوب",
+    "categoryId": "33333333-3333-4333-8333-000000000001",
+    "externalSourceId": "snapshot-major-cs",
+    "isActive": true,
+    "sortOrder": 1
+  },
+  {
+    "id": "44444444-4444-4444-8444-000000000002",
+    "nameEn": "Artificial Intelligence",
+    "nameAr": "الذكاء الاصطناعي",
+    "categoryId": "33333333-3333-4333-8333-000000000001",
+    "externalSourceId": "snapshot-major-ai",
+    "isActive": true,
+    "sortOrder": 2
+  },
+  {
+    "id": "44444444-4444-4444-8444-000000000003",
+    "nameEn": "Electrical Engineering",
+    "nameAr": "الهندسة الكهربائية",
+    "categoryId": "33333333-3333-4333-8333-000000000001",
+    "externalSourceId": "snapshot-major-ee",
+    "isActive": true,
+    "sortOrder": 3
+  },
+  {
+    "id": "44444444-4444-4444-8444-000000000004",
+    "nameEn": "Economics",
+    "nameAr": "الاقتصاد",
+    "categoryId": "33333333-3333-4333-8333-000000000002",
+    "externalSourceId": "snapshot-major-econ",
+    "isActive": true,
+    "sortOrder": 4
+  },
+  {
+    "id": "44444444-4444-4444-8444-000000000005",
+    "nameEn": "Business Administration",
+    "nameAr": "إدارة الأعمال",
+    "categoryId": "33333333-3333-4333-8333-000000000002",
+    "externalSourceId": "snapshot-major-ba",
+    "isActive": true,
+    "sortOrder": 5
+  },
+  {
+    "id": "44444444-4444-4444-8444-000000000006",
+    "nameEn": "Biology",
+    "nameAr": "علم الأحياء",
+    "categoryId": "33333333-3333-4333-8333-000000000003",
+    "externalSourceId": "snapshot-major-bio",
+    "isActive": true,
+    "sortOrder": 6
+  },
+  {
+    "id": "44444444-4444-4444-8444-000000000007",
+    "nameEn": "Physics",
+    "nameAr": "الفيزياء",
+    "categoryId": "33333333-3333-4333-8333-000000000003",
+    "externalSourceId": "snapshot-major-phys",
+    "isActive": true,
+    "sortOrder": 7
+  },
+  {
+    "id": "44444444-4444-4444-8444-000000000008",
+    "nameEn": "Public Policy",
+    "nameAr": "السياسات العامة",
+    "categoryId": "33333333-3333-4333-8333-000000000004",
+    "externalSourceId": "snapshot-major-pp",
+    "isActive": true,
+    "sortOrder": 8
+  }
+]

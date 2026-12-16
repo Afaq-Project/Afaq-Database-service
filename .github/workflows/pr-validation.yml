@@ -1,0 +1,119 @@
+name: PR Validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/central-database-foundation]
+
+env:
+  PG_HOST: localhost
+  PG_PORT: "5432"
+  PG_USER: postgres
+  PG_PASSWORD: postgres_ci_password
+  PG_DB: afaq_test
+
+jobs:
+  validate-database:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: afaq_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d afaq_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Install Python dependencies
+        run: uv sync --frozen
+
+      - name: Verify Prisma version pins
+        run: npm run db:version:check
+
+      - name: Validate Prisma schema
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy_test
+          DIRECT_URL: postgresql://dummy:dummy@localhost:5432/dummy_test
+        run: npx prisma validate --schema=prisma/schema.prisma
+
+      - name: Lint Prisma schema
+        run: npm run db:lint
+
+      - name: Check Python schema projection parity
+        run: npm run db:py:check
+
+      - name: Generate TypeScript Prisma client & run smoke check
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy_test
+          DIRECT_URL: postgresql://dummy:dummy@localhost:5432/dummy_test
+        run: |
+          npm run db:generate:ts
+          npx tsc --noEmit
+          npx tsx scripts/smoke/smoke-ts-client.ts
+
+      - name: Generate Python Prisma client & run smoke check
+        run: |
+          npm run db:generate:py
+          uv run python scripts/smoke/smoke-py-client.py
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Deploy migrations to PostgreSQL 16
+        env:
+          DATABASE_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          DIRECT_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+        run: npm run db:migrate:deploy
+
+      - name: Apply least-privilege SQL roles & grants
+        env:
+          DATABASE_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/roles/01_create_roles.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/roles/02_grants_and_revokes.sql
+
+      - name: Run reference seed twice (idempotency check)
+        env:
+          DATABASE_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          DIRECT_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+        run: |
+          npm run db:seed:ref
+          npm run db:seed:ref
+
+      - name: Verify seed integrity
+        env:
+          DATABASE_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          DIRECT_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+        run: npm run db:verify
+
+      - name: Run integration tests
+        env:
+          DATABASE_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+          DIRECT_URL: postgresql://${{ env.PG_USER }}:${{ env.PG_PASSWORD }}@${{ env.PG_HOST }}:${{ env.PG_PORT }}/${{ env.PG_DB }}
+        run: npm run test:integration

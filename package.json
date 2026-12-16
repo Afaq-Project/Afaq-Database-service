@@ -11,6 +11,10 @@
     "db:py:check": "tsx scripts/project-python-schema.ts --check",
     "db:generate:ts": "npx prisma generate --schema=prisma/schema.prisma",
     "db:generate:py": "uv run prisma generate --schema=prisma/schema.python.prisma",
+    "db:migrate:deploy": "npx prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:seed:ref": "tsx prisma/seeds/seed-reference.ts",
+    "db:seed:dev": "tsx prisma/seeds/seed-dev-fixtures.ts",
+    "db:verify": "tsx scripts/verify-seed-integrity.ts",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration"
   },
