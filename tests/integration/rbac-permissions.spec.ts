@@ -129,6 +129,35 @@ describe("least-privilege RBAC enforcement (ADR 0003)", () => {
       }
     });
 
+    it("allows INSERT, UPDATE, and DELETE on notification_types", async () => {
+      const tempTypeId = randomUUID();
+      const tempCode = `rbac_nt_${randomUUID().slice(0, 8)}`;
+
+      try {
+        await backendClient.query(
+          `INSERT INTO notification_types (id, code, name_en, name_ar, is_active, sort_order)
+           VALUES ($1, $2, 'RBAC Notification Type', 'نوع إشعار اختباري', true, 999)`,
+          [tempTypeId, tempCode],
+        );
+
+        const updType = await backendClient.query(
+          `UPDATE notification_types SET name_en = 'RBAC Notification Type Updated' WHERE id = $1`,
+          [tempTypeId],
+        );
+        expect(updType.rowCount).toBe(1);
+
+        const delType = await backendClient.query(
+          `DELETE FROM notification_types WHERE id = $1`,
+          [tempTypeId],
+        );
+        expect(delType.rowCount).toBe(1);
+      } finally {
+        await backendClient
+          .query(`DELETE FROM notification_types WHERE id = $1`, [tempTypeId])
+          .catch(() => {});
+      }
+    });
+
     it("denies SELECT on AI/scraping tables and api_keys with 42501", async () => {
       const forbiddenTables = [
         "sources",
