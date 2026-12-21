@@ -59,6 +59,7 @@ const EXPECTED_TABLES = [
   "subscriptions",
   "system_settings",
   "user_educations",
+  "user_experiences",
   "user_languages",
   "user_profiles",
   "user_roles",
@@ -99,7 +100,6 @@ const EXPECTED_VIEW_COLUMNS = [
   "gender",
   "is_matchable",
   "matching_version",
-  "experiences",
 ] as const;
 
 function getPgErrorCode(err: unknown): string | undefined {
@@ -132,7 +132,7 @@ describe("catalog and migrations integrity (pg_catalog / information_schema)", (
     expect(installed).toEqual([...EXPECTED_EXTENSIONS].sort());
   });
 
-  it("contains all 62 domain tables and excludes legacy cleaned_opportunities", async () => {
+  it("contains all 63 domain tables and excludes legacy cleaned_opportunities", async () => {
     const res = await client.query<{ table_name: string }>(`
       SELECT table_name
       FROM information_schema.tables
@@ -143,7 +143,7 @@ describe("catalog and migrations integrity (pg_catalog / information_schema)", (
     `);
 
     const actualTables = res.rows.map((r) => r.table_name);
-    expect(actualTables).toHaveLength(62);
+    expect(actualTables).toHaveLength(EXPECTED_TABLES.length);
     expect(actualTables).toEqual([...EXPECTED_TABLES]);
     expect(actualTables).not.toContain("cleaned_opportunities");
     expect(actualTables).not.toContain("raw_opportunities");

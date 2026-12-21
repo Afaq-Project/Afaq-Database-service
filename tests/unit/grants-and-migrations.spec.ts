@@ -133,4 +133,23 @@ describe("role grants and opportunities performance-parity migration", () => {
     expect(script).not.toMatch(/pg_restore[^\n]*SCRATCH_URL/);
     expect(script).not.toMatch(/node -e[\s\S]*SOURCE_URL/);
   });
+
+  it("grants DML on user_experiences to afaq_backend_app and SELECT to afaq_ai_app", () => {
+    const grantsSql = readFileSync(
+      resolve(REPO_ROOT, "sql/roles/02_grants_and_revokes.sql"),
+      "utf8",
+    );
+
+    const backendDmlMatch = grantsSql.match(
+      /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE([\s\S]*?)TO afaq_backend_app;/,
+    );
+    expect(backendDmlMatch).not.toBeNull();
+    expect(backendDmlMatch![1]).toMatch(/\buser_experiences\b/);
+
+    const aiSection = grantsSql.split("-- 4. afaq_ai_app")[1] ?? "";
+    const aiSelectMatches = [...aiSection.matchAll(
+      /GRANT SELECT ON TABLE([\s\S]*?)TO afaq_ai_app;/g,
+    )];
+    expect(aiSelectMatches.some((m) => /\buser_experiences\b/.test(m[1]))).toBe(true);
+  });
 });
