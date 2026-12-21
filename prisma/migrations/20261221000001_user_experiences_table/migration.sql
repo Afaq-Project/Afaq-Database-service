@@ -41,7 +41,9 @@ CREATE TABLE "user_experiences" (
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT "user_experiences_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "user_experiences_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "chk_user_experiences_dates" CHECK ("end_date" IS NULL OR "end_date" >= "start_date"),
+    CONSTRAINT "chk_user_experiences_current_end_date" CHECK (NOT "is_current" OR "end_date" IS NULL)
 );
 
 -- 6. Create indexes
