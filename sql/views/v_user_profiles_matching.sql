@@ -12,6 +12,5 @@ SELECT
     marital_status_id,
     gender,
     is_matchable,
-    matching_version,
-    experiences
+    matching_version
 FROM user_profiles;

@@ -123,9 +123,9 @@ model UserProfiles {
   lastName             String?                  @map("last_name") @db.VarChar(255)
   maritalStatusId      String?                  @map("marital_status_id") @db.Uuid
   nationalityId        String?                  @map("nationality_id") @db.Uuid
-  experiences          String[]                 @default([]) @map("experiences")
   documents            Documents[]
   educations           UserEducations[]
+  experiences          UserExperiences[]
   languages            UserLanguages[]
   countryOfResidence   Countries?               @relation("ProfileResidence", fields: [countryOfResidenceId], references: [id])
   currentCity          Cities?                  @relation(fields: [currentCityId], references: [id])
@@ -415,6 +415,32 @@ model UserEducations {
   @@map("user_educations")
 }
 
+model UserExperiences {
+  id                    String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                String         @map("user_id") @db.Uuid
+  title                 String         @db.VarChar(150)
+  organization          String         @db.VarChar(200)
+  experienceType        ExperienceType @default(WORK) @map("experience_type")
+  location              String?        @db.VarChar(150)
+  startDate             DateTime       @map("start_date") @db.Date
+  endDate               DateTime?      @map("end_date") @db.Date
+  isCurrent             Boolean        @default(false) @map("is_current")
+  description           String?        @db.Text
+  organizationUrl       String?        @map("organization_url") @db.VarChar(2048)
+  certificateUrl        String?        @map("certificate_url") @db.VarChar(2048)
+  certificateDocumentId String?        @map("certificate_document_id") @db.Uuid
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user                UserProfiles @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  certificateDocument Documents?   @relation(fields: [certificateDocumentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, updatedAt])
+  @@index([userId, startDate])
+  @@index([certificateDocumentId])
+  @@map("user_experiences")
+}
+
 model UserLanguages {
   userId             String            @map("user_id") @db.Uuid
   languageId         String            @map("language_id") @db.Uuid
@@ -456,6 +482,7 @@ model Documents {
   documentType   DocumentTypes @relation(fields: [documentTypeId], references: [id])
   user           UserProfiles  @relation(fields: [userId], references: [userId], onDelete: Cascade)
   draftPages     DraftPages[]
+  experienceCertificates UserExperiences[]
 
   @@index([userId])
   @@index([documentTypeId])
@@ -544,6 +571,15 @@ enum GpaScale {
   OUT_OF_100
   OUT_OF_5
   OUT_OF_4
+}
+
+enum ExperienceType {
+  WORK
+  INTERNSHIP
+  VOLUNTEER
+  RESEARCH
+  LEADERSHIP
+  OTHER
 }
 
 // ============================================================================

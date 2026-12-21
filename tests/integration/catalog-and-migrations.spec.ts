@@ -59,6 +59,7 @@ const EXPECTED_TABLES = [
   "subscriptions",
   "system_settings",
   "user_educations",
+  "user_experiences",
   "user_languages",
   "user_profiles",
   "user_roles",
@@ -99,7 +100,6 @@ const EXPECTED_VIEW_COLUMNS = [
   "gender",
   "is_matchable",
   "matching_version",
-  "experiences",
 ] as const;
 
 function getPgErrorCode(err: unknown): string | undefined {
