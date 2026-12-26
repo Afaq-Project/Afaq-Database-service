@@ -57,6 +57,7 @@ describe("project-python-schema", () => {
     it("removes AiMessageEmbeddings model and Unsupported vector column", () => {
       expect(projected).not.toMatch(/model\s+AiMessageEmbeddings\b/);
       expect(projected).not.toContain('Unsupported("vector(384)")');
+      expect(projected).not.toContain('Unsupported("halfvec(384)")');
       expect(projected).not.toContain("AiMessageEmbeddings");
     });
 
@@ -110,7 +111,9 @@ describe("project-python-schema", () => {
         expect(actual, `Expected model ${modelName} to exist in projected schema`).toBeDefined();
         expect(actual!.tableName).toBe(expected!.tableName);
         expect(actual!.fields.map((f) => f.rawLine)).toEqual(
-          expected!.fields.map((f) => f.rawLine)
+          expected!.fields
+            .filter((f) => !f.baseType.startsWith("Unsupported("))
+            .map((f) => f.rawLine)
         );
       }
 
