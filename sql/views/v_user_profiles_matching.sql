@@ -11,7 +11,7 @@ SELECT
     nationality_id,
     marital_status_id,
     gender,
-    EXTRACT(YEAR FROM AGE(date_of_birth))::SMALLINT AS age_years,
     is_matchable,
-    matching_version
+    matching_version,
+    EXTRACT(YEAR FROM AGE(date_of_birth))::SMALLINT AS age_years
 FROM user_profiles;

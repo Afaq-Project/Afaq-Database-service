@@ -98,9 +98,9 @@ const EXPECTED_VIEW_COLUMNS = [
   "nationality_id",
   "marital_status_id",
   "gender",
-  "age_years",
   "is_matchable",
   "matching_version",
+  "age_years",
 ] as const;
 
 function getPgErrorCode(err: unknown): string | undefined {
@@ -434,6 +434,116 @@ describe("catalog and migrations integrity (pg_catalog / information_schema)", (
 
     for (const piiCol of FORBIDDEN_PII_COLUMNS) {
       expect(columns).not.toContain(piiCol);
+    }
+  });
+
+  it("enforces matching prep CHECK constraints and computes age_years in v_user_profiles_matching", async () => {
+    const userId = randomUUID();
+    const sourceId = randomUUID();
+    const opId = randomUUID();
+    const rawId = randomUUID();
+    const oppId = randomUUID();
+
+    try {
+      await client.query(
+        `INSERT INTO users (id, email, first_name, last_name, is_active)
+         VALUES ($1, $2, 'Age', 'Check', true)`,
+        [userId, `age-view-${userId}@example.test`],
+      );
+      await client.query(
+        `INSERT INTO user_profiles (user_id, date_of_birth, is_matchable)
+         VALUES ($1, '2000-01-01', true)`,
+        [userId],
+      );
+
+      const viewRow = await client.query<{ age_years: number | null }>(
+        `SELECT age_years FROM v_user_profiles_matching WHERE user_id = $1`,
+        [userId],
+      );
+      expect(viewRow.rows).toHaveLength(1);
+      expect(viewRow.rows[0].age_years).toBeGreaterThanOrEqual(25);
+
+      await client.query(
+        `INSERT INTO sources (id, name, domain, base_url, updated_at)
+         VALUES ($1, 'Check Source', $2, 'https://check.example.test', NOW())`,
+        [sourceId, `check-${sourceId}.example.test`],
+      );
+      await client.query(
+        `INSERT INTO scrape_operations (id, source_id, status)
+         VALUES ($1, $2, 'completed')`,
+        [opId, sourceId],
+      );
+      await client.query(
+        `INSERT INTO raw_grant_details (id, source_id, operation_id, source_url, raw_payload)
+         VALUES ($1, $2, $3, 'https://check.example.test/g/1', '{"schema_version":"1.1"}'::jsonb)`,
+        [rawId, sourceId, opId],
+      );
+
+      // Reject incomplete GPA triplet (normalized missing)
+      let errCode: string | undefined;
+      try {
+        await client.query(
+          `INSERT INTO opportunities (id, raw_grant_detail_id, source_id, source_url, title, cleaning_status, min_gpa_raw, min_gpa_scale, updated_at)
+           VALUES ($1, $2, $3, 'https://check.example.test/g/1', 'Bad GPA', 'COMPLETE', 3.50, 'OUT_OF_4', NOW())`,
+          [oppId, rawId, sourceId],
+        );
+      } catch (e) {
+        errCode = getPgErrorCode(e);
+      }
+      expect(errCode).toBe("23514");
+
+      // Reject out-of-scale GPA (90 on OUT_OF_4)
+      errCode = undefined;
+      try {
+        await client.query(
+          `INSERT INTO opportunities (id, raw_grant_detail_id, source_id, source_url, title, cleaning_status, min_gpa_raw, min_gpa_scale, min_gpa_normalized, updated_at)
+           VALUES ($1, $2, $3, 'https://check.example.test/g/1', 'Out of Scale', 'COMPLETE', 90.00, 'OUT_OF_4', 90.00, NOW())`,
+          [oppId, rawId, sourceId],
+        );
+      } catch (e) {
+        errCode = getPgErrorCode(e);
+      }
+      expect(errCode).toBe("23514");
+
+      // Reject inverted age bounds (min_age > max_age)
+      errCode = undefined;
+      try {
+        await client.query(
+          `INSERT INTO opportunities (id, raw_grant_detail_id, source_id, source_url, title, cleaning_status, min_age, max_age, updated_at)
+           VALUES ($1, $2, $3, 'https://check.example.test/g/1', 'Bad Age', 'COMPLETE', 30, 20, NOW())`,
+          [oppId, rawId, sourceId],
+        );
+      } catch (e) {
+        errCode = getPgErrorCode(e);
+      }
+      expect(errCode).toBe("23514");
+
+      // Accept valid GPA triplet and age bounds
+      await client.query(
+        `INSERT INTO opportunities (id, raw_grant_detail_id, source_id, source_url, title, cleaning_status, min_gpa_raw, min_gpa_scale, min_gpa_normalized, min_age, max_age, updated_at)
+         VALUES ($1, $2, $3, 'https://check.example.test/g/1', 'Valid Opp', 'COMPLETE', 3.50, 'OUT_OF_4', 87.50, 18, 30, NOW())`,
+        [oppId, rawId, sourceId],
+      );
+
+      // Reject out-of-range stage1_score on match_scores
+      errCode = undefined;
+      try {
+        await client.query(
+          `INSERT INTO match_scores (id, user_id, opportunity_id, score_pct, stage1_score, updated_at)
+           VALUES ($1, $2, $3, 80, 105.0, NOW())`,
+          [randomUUID(), userId, oppId],
+        );
+      } catch (e) {
+        errCode = getPgErrorCode(e);
+      }
+      expect(errCode).toBe("23514");
+    } finally {
+      await client.query(`DELETE FROM match_scores WHERE user_id = $1`, [userId]).catch(() => {});
+      await client.query(`DELETE FROM opportunities WHERE id = $1`, [oppId]).catch(() => {});
+      await client.query(`DELETE FROM raw_grant_details WHERE id = $1`, [rawId]).catch(() => {});
+      await client.query(`DELETE FROM scrape_operations WHERE id = $1`, [opId]).catch(() => {});
+      await client.query(`DELETE FROM sources WHERE id = $1`, [sourceId]).catch(() => {});
+      await client.query(`DELETE FROM users WHERE id = $1`, [userId]).catch(() => {});
     }
   });
 });

@@ -351,6 +351,57 @@ describe("least-privilege RBAC enforcement (ADR 0003)", () => {
       );
     });
 
+    it("allows SELECT and UPDATE(embedding) on user_experiences, but denies UPDATE(title), INSERT, and DELETE with 42501", async () => {
+      const expId = randomUUID();
+      try {
+        await migratorClient.query(
+          `INSERT INTO user_profiles (user_id, is_matchable)
+           VALUES ($1, true)
+           ON CONFLICT (user_id) DO NOTHING`,
+          [seededUserId],
+        );
+        await migratorClient.query(
+          `INSERT INTO user_experiences (id, user_id, title, organization, start_date)
+           VALUES ($1, $2, 'Research Assistant', 'Afaq Lab', '2024-01-01')`,
+          [expId, seededUserId],
+        );
+
+        const sel = await aiClient.query<{ id: string }>(
+          `SELECT id, title, embedding FROM user_experiences WHERE id = $1`,
+          [expId],
+        );
+        expect(sel.rows).toHaveLength(1);
+
+        const upd = await aiClient.query(
+          `UPDATE user_experiences
+           SET embedding = ('[' || repeat('0,', 383) || '0]')::halfvec(384)
+           WHERE id = $1`,
+          [expId],
+        );
+        expect(upd.rowCount).toBe(1);
+
+        await expectPermissionDenied(
+          aiClient,
+          `UPDATE user_experiences SET title = 'Tampered' WHERE id = $1`,
+          [expId],
+        );
+        await expectPermissionDenied(
+          aiClient,
+          `INSERT INTO user_experiences (id, user_id, title, organization, start_date)
+           VALUES ($1, $2, 'Injected', 'Bad Org', '2024-01-01')`,
+          [randomUUID(), seededUserId],
+        );
+        await expectPermissionDenied(
+          aiClient,
+          `DELETE FROM user_experiences WHERE id = $1`,
+          [expId],
+        );
+      } finally {
+        await migratorClient.query(`DELETE FROM user_experiences WHERE id = $1`, [expId]).catch(() => {});
+        await migratorClient.query(`DELETE FROM user_profiles WHERE user_id = $1`, [seededUserId]).catch(() => {});
+      }
+    });
+
     it("denies SELECT on PII, auth, billing, document, and saved_opportunities tables with 42501", async () => {
       const forbiddenTables = [
         "users",

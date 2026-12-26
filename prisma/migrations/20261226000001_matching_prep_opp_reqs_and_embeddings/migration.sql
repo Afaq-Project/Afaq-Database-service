@@ -28,7 +28,20 @@ ALTER TABLE "opportunities"
     ADD CONSTRAINT "chk_opp_min_gpa_normalized"
         CHECK ("min_gpa_normalized" IS NULL OR ("min_gpa_normalized" >= 0 AND "min_gpa_normalized" <= 100)),
     ADD CONSTRAINT "chk_opp_min_gpa_triplet"
-        CHECK (("min_gpa_raw" IS NULL AND "min_gpa_scale" IS NULL) OR ("min_gpa_raw" IS NOT NULL AND "min_gpa_scale" IS NOT NULL AND "min_gpa_raw" >= 0)),
+        CHECK (
+            ("min_gpa_raw" IS NULL AND "min_gpa_scale" IS NULL AND "min_gpa_normalized" IS NULL)
+            OR (
+                "min_gpa_raw" IS NOT NULL
+                AND "min_gpa_scale" IS NOT NULL
+                AND "min_gpa_normalized" IS NOT NULL
+                AND "min_gpa_raw" >= 0
+                AND (
+                    ("min_gpa_scale" = 'OUT_OF_4' AND "min_gpa_raw" <= 4)
+                    OR ("min_gpa_scale" = 'OUT_OF_5' AND "min_gpa_raw" <= 5)
+                    OR ("min_gpa_scale" = 'OUT_OF_100' AND "min_gpa_raw" <= 100)
+                )
+            )
+        ),
     ADD CONSTRAINT "chk_opp_age_bounds"
         CHECK (
             ("min_age" IS NULL OR ("min_age" >= 0 AND "min_age" <= 120))
@@ -60,9 +73,7 @@ ALTER TABLE "match_scores"
     ADD CONSTRAINT "chk_match_scores_stage2_range"
         CHECK ("stage2_score" IS NULL OR ("stage2_score" >= 0 AND "stage2_score" <= 100));
 
--- 7. Update non-PII matching view to expose derived age_years (without date_of_birth)
-DROP VIEW IF EXISTS v_user_profiles_matching;
-
+-- 7. Update non-PII matching view in-place (append age_years at the end to preserve grants)
 CREATE OR REPLACE VIEW v_user_profiles_matching AS
 SELECT
     user_id,
@@ -72,7 +83,7 @@ SELECT
     nationality_id,
     marital_status_id,
     gender,
-    EXTRACT(YEAR FROM AGE(date_of_birth))::SMALLINT AS age_years,
     is_matchable,
-    matching_version
+    matching_version,
+    EXTRACT(YEAR FROM AGE(date_of_birth))::SMALLINT AS age_years
 FROM user_profiles;
