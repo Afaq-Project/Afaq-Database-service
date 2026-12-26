@@ -464,19 +464,19 @@ describe("catalog and migrations integrity (pg_catalog / information_schema)", (
       expect(viewRow.rows[0].age_years).toBeGreaterThanOrEqual(25);
 
       await client.query(
-        `INSERT INTO sources (id, name, domain, base_url, updated_at)
-         VALUES ($1, 'Check Source', $2, 'https://check.example.test', NOW())`,
-        [sourceId, `check-${sourceId}.example.test`],
+        `INSERT INTO sources (id, url, name, updated_at)
+         VALUES ($1, $2, 'Check Source', NOW())`,
+        [sourceId, `https://check.example.test/${sourceId}`],
       );
       await client.query(
-        `INSERT INTO scrape_operations (id, source_id, status)
-         VALUES ($1, $2, 'completed')`,
-        [opId, sourceId],
+        `INSERT INTO scrape_operations (id, status, triggered_by)
+         VALUES ($1, 'completed', 'catalog_test')`,
+        [opId],
       );
       await client.query(
-        `INSERT INTO raw_grant_details (id, source_id, operation_id, source_url, raw_payload)
-         VALUES ($1, $2, $3, 'https://check.example.test/g/1', '{"schema_version":"1.1"}'::jsonb)`,
-        [rawId, sourceId, opId],
+        `INSERT INTO raw_grant_details (id, operation_id, source_id, source_url)
+         VALUES ($1, $2, $3, $4)`,
+        [rawId, opId, sourceId, `https://check.example.test/g/${rawId}`],
       );
 
       // Reject incomplete GPA triplet (normalized missing)
