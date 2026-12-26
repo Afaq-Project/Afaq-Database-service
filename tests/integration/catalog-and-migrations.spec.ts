@@ -98,6 +98,7 @@ const EXPECTED_VIEW_COLUMNS = [
   "nationality_id",
   "marital_status_id",
   "gender",
+  "age_years",
   "is_matchable",
   "matching_version",
 ] as const;

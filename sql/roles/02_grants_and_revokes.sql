@@ -116,6 +116,9 @@ TO afaq_ai_app;
 GRANT SELECT ON TABLE api_keys TO afaq_ai_app;
 GRANT UPDATE (last_used_at) ON TABLE api_keys TO afaq_ai_app;
 
+-- Scoped access on user_experiences: UPDATE(embedding) ONLY (SELECT granted below)
+GRANT UPDATE (embedding) ON TABLE user_experiences TO afaq_ai_app;
+
 -- SELECT only on reference tables, system_settings, matching-relevant user tables,
 -- and non-PII view v_user_profiles_matching (NO grant on user_profiles)
 GRANT SELECT ON TABLE

@@ -152,4 +152,27 @@ describe("role grants and opportunities performance-parity migration", () => {
     )];
     expect(aiSelectMatches.some((m) => /\buser_experiences\b/.test(m[1]))).toBe(true);
   });
+
+  it("grants scoped UPDATE(embedding) on user_experiences to afaq_ai_app and defines matching prep migration", () => {
+    const grantsSql = readFileSync(
+      resolve(REPO_ROOT, "sql/roles/02_grants_and_revokes.sql"),
+      "utf8",
+    );
+    const aiSection = grantsSql.split("-- 4. afaq_ai_app")[1] ?? "";
+    expect(aiSection).toMatch(
+      /GRANT UPDATE \(embedding\) ON TABLE user_experiences TO afaq_ai_app;/,
+    );
+
+    const migrationSql = readFileSync(
+      resolve(
+        REPO_ROOT,
+        "prisma/migrations/20261226000001_matching_prep_opp_reqs_and_embeddings/migration.sql",
+      ),
+      "utf8",
+    );
+    expect(migrationSql).toContain('ADD COLUMN "min_gpa_normalized" DECIMAL(5, 2)');
+    expect(migrationSql).toContain('ADD COLUMN "ideal_student_embedding" halfvec(384)');
+    expect(migrationSql).toContain('ADD COLUMN "embedding" halfvec(384)');
+    expect(migrationSql).toContain('EXTRACT(YEAR FROM AGE(date_of_birth))::SMALLINT AS age_years');
+  });
 });

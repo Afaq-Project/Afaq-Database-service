@@ -26,6 +26,9 @@ export function projectPythonSchema(canonical: string): string {
   // 4. Remove reverse relation fields referencing AiMessageEmbeddings
   out = out.replace(/^[ \t]*[A-Za-z_][A-Za-z0-9_]*\s+AiMessageEmbeddings(?:\[\]|\?)?.*\r?\n/gm, "");
 
+  // 5. Strip Unsupported("...") vector/halfvec fields (unsupported by prisma-client-py)
+  out = out.replace(/^[ \t]*[A-Za-z_][A-Za-z0-9_]*\s+Unsupported\([^)]*\)\??.*\r?\n/gm, "");
+
   // Normalize excessive blank lines created by removals
   out = out.replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
 
