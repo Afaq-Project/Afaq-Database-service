@@ -1,0 +1,30 @@
+# Ephemeral migrator image for Afaq-Database-service (Staging / CI / Production)
+# Contains ZERO secrets — all credentials are injected at runtime via --env-file.
+FROM node:22-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    openssl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Install locked Node.js dependencies
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# Copy canonical Prisma schema, migrations, seeds, and verification scripts
+COPY prisma ./prisma
+COPY prisma.config.ts tsconfig.json ./
+COPY scripts ./scripts
+COPY sql ./sql
+
+# Generate TypeScript Prisma Client at build time (no DB connection or real secrets required)
+RUN DATABASE_URL="postgresql://build_dummy:build_dummy@localhost:5432/build_dummy?schema=public" \
+    DIRECT_URL="postgresql://build_dummy:build_dummy@localhost:5432/build_dummy?schema=public" \
+    npm run db:generate:ts \
+    && chown -R node:node /app
+
+USER node
+
+CMD ["npm", "run", "db:migrate:deploy"]
